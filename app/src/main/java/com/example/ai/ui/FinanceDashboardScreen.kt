@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -65,10 +65,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import com.example.ai.data.TransactionEntity
+import com.example.ai.ui.components.DualLineDataPoint
+import com.example.ai.ui.components.IncomeExpenseBarItem
+import com.example.ai.ui.components.PieChartSection
+import com.example.ai.ui.components.SwipeableChartPager
 import com.example.ai.ui.theme.AiTheme
 import com.example.ai.viewModel.FinanceDashboardState
 import com.example.ai.viewModel.FinanceManagerViewModel
 import java.util.Locale
+
+val categoryColors = mapOf(
+    "Food" to Color(0xFFFF7043),
+    "Shopping" to Color(0xFFAB47BC),
+    "Bills" to Color(0xFFFFA726),
+    "Salary" to Color(0xFF66BB6A),
+    "Transfer" to Color(0xFF42A5F5),
+    "General" to Color(0xFF26A69A)
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,7 +94,6 @@ fun FinanceDashboardScreen(
     val context = LocalContext.current
     var showAddTransactionDialog by remember { mutableStateOf(false) }
 
-    // Launcher for SMS Permission
     val smsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -131,8 +143,44 @@ fun FinanceDashboardContent(
 ) {
     val totalExpenses = state.totalExpenses
     val totalIncome = state.totalIncome
-    val monthlyTarget = 1000.0
-    val progressFraction = (totalExpenses / monthlyTarget).coerceIn(0.0, 1.0).toFloat()
+
+    val debitTransactions = state.transactions.filter { it.transactionType.equals("DEBIT", ignoreCase = true) }
+    val creditTransactions = state.transactions.filter { it.transactionType.equals("CREDIT", ignoreCase = true) }
+
+    val categorySums = debitTransactions.groupBy { it.category }
+        .mapValues { entry -> entry.value.sumOf { it.amount } }
+
+    val pieChartSections = categorySums.map { (cat, sum) ->
+        PieChartSection(
+            category = cat,
+            amount = sum,
+            color = categoryColors[cat] ?: Color(0xFF78909C)
+        )
+    }
+
+    val monthlyGroupKeys = (debitTransactions.map { it.date.take(7) } + creditTransactions.map { it.date.take(7) }).distinct()
+    val barItems = if (monthlyGroupKeys.isEmpty()) {
+        listOf(IncomeExpenseBarItem("Feb", totalIncome, totalExpenses))
+    } else {
+        monthlyGroupKeys.map { monthKey ->
+            val inc = creditTransactions.filter { it.date.startsWith(monthKey) }.sumOf { it.amount }
+            val exp = debitTransactions.filter { it.date.startsWith(monthKey) }.sumOf { it.amount }
+            IncomeExpenseBarItem(monthKey.takeLast(2), inc, exp)
+        }
+    }
+
+    val dailyGroupKeys = (debitTransactions.map { if (it.date.length >= 10) it.date.takeLast(2) else "28" } +
+            creditTransactions.map { if (it.date.length >= 10) it.date.takeLast(2) else "28" }).distinct().sorted()
+
+    val linePoints = if (dailyGroupKeys.isEmpty()) {
+        listOf(DualLineDataPoint("28", totalIncome, totalExpenses))
+    } else {
+        dailyGroupKeys.map { dayKey ->
+            val inc = creditTransactions.filter { it.date.endsWith(dayKey) }.sumOf { it.amount }
+            val exp = debitTransactions.filter { it.date.endsWith(dayKey) }.sumOf { it.amount }
+            DualLineDataPoint(dayKey, inc, exp)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -166,9 +214,6 @@ fun FinanceDashboardContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            // ====================================================
-            // TOP CENTER SECTION: Overview Card with Progress
-            // ====================================================
             item {
                 Card(
                     shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
@@ -182,52 +227,60 @@ fun FinanceDashboardContent(
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 20.dp, horizontal = 16.dp)
+                            .padding(vertical = 16.dp, horizontal = 12.dp)
                     ) {
                         Text(
-                            text = "Income vs Expenses Overview",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "Swipe to View Various Charts  Swipe ➔",
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                        // Circular Progress Indicator in Top Center
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(160.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                progress = { 1.0f },
-                                modifier = Modifier.fillMaxSize(),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f),
-                                strokeWidth = 14.dp
-                            )
-                            CircularProgressIndicator(
-                                progress = { progressFraction },
-                                modifier = Modifier.fillMaxSize(),
-                                color = MaterialTheme.colorScheme.error,
-                                strokeWidth = 14.dp
-                            )
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$ ${String.format(Locale.getDefault(), "%.2f", totalExpenses)}",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                                Text(
-                                    text = "Total Debits",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                )
+                        // Swipeable Pager for Income/Expense Donut, Category Donut, Monthly Bars, and Daily Trends
+                        SwipeableChartPager(
+                            totalIncome = totalIncome,
+                            totalExpenses = totalExpenses,
+                            pieSections = pieChartSections,
+                            barItems = barItems,
+                            linePoints = linePoints
+                        )
+
+                        // Category Section Legend
+                        if (pieChartSections.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(pieChartSections) { section ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(section.color)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "${section.category}: ₹${section.amount.toInt()}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                        // Income vs Expense Badges & Sync SMS Button
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -236,7 +289,7 @@ fun FinanceDashboardContent(
                                 onClick = {},
                                 label = {
                                     Text(
-                                        text = "+ $ ${String.format(Locale.getDefault(), "%.2f", totalIncome)}",
+                                        text = "+ ₹ ${String.format(Locale.getDefault(), "%.2f", totalIncome)}",
                                         color = Color(0xFF2E7D32),
                                         fontWeight = FontWeight.Bold
                                     )
@@ -253,7 +306,7 @@ fun FinanceDashboardContent(
                         }
 
                         state.syncMessage?.let { msg ->
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = msg,
                                 style = MaterialTheme.typography.labelSmall,
@@ -265,9 +318,6 @@ fun FinanceDashboardContent(
                 }
             }
 
-            // ====================================================
-            // BOTTOM SECTION: Transaction Sections
-            // ====================================================
             if (state.transactions.isEmpty()) {
                 item {
                     Box(
@@ -361,7 +411,7 @@ fun TransactionSectionCard(transaction: TransactionEntity) {
                 }
 
                 Text(
-                    text = "${if (isCredit) "+" else "-"} $ ${String.format(Locale.getDefault(), "%.2f", transaction.amount)}",
+                    text = "${if (isCredit) "+" else "-"} ₹ ${String.format(Locale.getDefault(), "%.2f", transaction.amount)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (isCredit) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
@@ -395,8 +445,8 @@ fun AddTransactionDialog(
     onConfirm: (amount: Double, type: String, paymentMethod: String, category: String, description: String, date: String) -> Unit
 ) {
     var amountStr by remember { mutableStateOf("") }
-    var transactionType by remember { mutableStateOf("DEBIT") } // "DEBIT" or "CREDIT"
-    var paymentMethod by remember { mutableStateOf("UPI") } // "UPI", "CARD", "NET_BANKING", "CASH"
+    var transactionType by remember { mutableStateOf("DEBIT") }
+    var paymentMethod by remember { mutableStateOf("UPI") }
     var category by remember { mutableStateOf("Shopping") }
     var description by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("2025-02-28") }
@@ -414,7 +464,6 @@ fun AddTransactionDialog(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Debit / Credit selector
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { transactionType = "DEBIT" },
@@ -436,7 +485,7 @@ fun AddTransactionDialog(
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { amountStr = it },
-                    label = { Text("Amount ($)") },
+                    label = { Text("Amount (₹)") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -485,11 +534,12 @@ fun FinanceDashboardPreview() {
         FinanceDashboardContent(
             state = FinanceDashboardState(
                 transactions = listOf(
-                    TransactionEntity(id = 1, accountId = 1, amount = 2500.00, transactionType = "CREDIT", paymentMethod = "NET_BANKING", category = "Salary", description = "Monthly Salary Credited", date = "2025-02-28"),
-                    TransactionEntity(id = 2, accountId = 1, amount = 450.00, transactionType = "DEBIT", paymentMethod = "UPI", category = "Food", description = "Zomato Order Debited", date = "2025-02-28")
+                    TransactionEntity(id = 1, accountId = 1, amount = 25000.00, transactionType = "CREDIT", paymentMethod = "NET_BANKING", category = "Salary", description = "Monthly Salary Credited", date = "2025-02-28"),
+                    TransactionEntity(id = 2, accountId = 1, amount = 450.00, transactionType = "DEBIT", paymentMethod = "UPI", category = "Food", description = "Zomato Order Debited", date = "2025-02-28"),
+                    TransactionEntity(id = 3, accountId = 1, amount = 1200.00, transactionType = "DEBIT", paymentMethod = "CARD", category = "Shopping", description = "Amazon Purchase", date = "2025-02-28")
                 ),
-                totalIncome = 2500.00,
-                totalExpenses = 450.00,
+                totalIncome = 25000.00,
+                totalExpenses = 1650.00,
                 isSyncingSms = false,
                 syncMessage = null
             ),

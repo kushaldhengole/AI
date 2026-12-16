@@ -73,7 +73,7 @@ fun ReceiptListContent(
 ) {
     val totalExpense = receiptsWithItems.sumOf { it.receipt.totalAmount }
     val totalItemsCount = receiptsWithItems.sumOf { it.items.size }
-    val monthlyTarget = 500.0
+    val monthlyTarget = 5000.0
     val progressFraction = (totalExpense / monthlyTarget).coerceIn(0.0, 1.0).toFloat()
 
     Scaffold(
@@ -103,9 +103,6 @@ fun ReceiptListContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            // ==========================================
-            // TOP CENTER SECTION: Overview Card with Progress
-            // ==========================================
             item {
                 Card(
                     shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
@@ -130,7 +127,6 @@ fun ReceiptListContent(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Circular Progress Indicator at top center
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.size(160.dp)
@@ -149,7 +145,7 @@ fun ReceiptListContent(
                             )
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    text = "$ ${String.format(Locale.getDefault(), "%.2f", totalExpense)}",
+                                    text = "₹ ${String.format(Locale.getDefault(), "%.2f", totalExpense)}",
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -164,7 +160,6 @@ fun ReceiptListContent(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Summary Stats Badges
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -182,9 +177,6 @@ fun ReceiptListContent(
                 }
             }
 
-            // ==========================================
-            // BOTTOM SECTION: Sections of each receipt
-            // ==========================================
             if (receiptsWithItems.isEmpty()) {
                 item {
                     Box(
@@ -231,13 +223,13 @@ fun ReceiptListContent(
 fun ReceiptSectionCard(receiptWithItems: ReceiptWithItems) {
     val receipt = receiptWithItems.receipt
     val items = receiptWithItems.items
+    val currencySymbol = if (receipt.currency.isBlank() || receipt.currency == "$") "₹" else receipt.currency
 
     ElevatedCard(
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Receipt Section Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -256,7 +248,7 @@ fun ReceiptSectionCard(receiptWithItems: ReceiptWithItems) {
                     )
                 }
                 Text(
-                    text = "${receipt.currency} ${String.format(Locale.getDefault(), "%.2f", receipt.totalAmount)}",
+                    text = "$currencySymbol ${String.format(Locale.getDefault(), "%.2f", receipt.totalAmount)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.primary
@@ -275,7 +267,6 @@ fun ReceiptSectionCard(receiptWithItems: ReceiptWithItems) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Itemized breakdown section for each receipt item
                 items.forEach { item ->
                     Row(
                         modifier = Modifier
@@ -290,7 +281,7 @@ fun ReceiptSectionCard(receiptWithItems: ReceiptWithItems) {
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "${receipt.currency} ${String.format(Locale.getDefault(), "%.2f", item.totalPrice)}",
+                            text = "$currencySymbol ${String.format(Locale.getDefault(), "%.2f", item.totalPrice)}",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -312,15 +303,15 @@ fun ReceiptListScreenPreview() {
                         id = 1,
                         merchantName = "Walmart Supercenter",
                         date = "2025-02-28",
-                        totalAmount = 14.56,
-                        tax = 1.08,
-                        currency = "$",
+                        totalAmount = 1450.00,
+                        tax = 108.00,
+                        currency = "₹",
                         category = "Groceries"
                     ),
                     items = listOf(
-                        ReceiptItemEntity(itemId = 1, receiptId = 1, itemName = "Organic Milk", quantity = 1.0, unitPrice = 4.49, totalPrice = 4.49),
-                        ReceiptItemEntity(itemId = 2, receiptId = 1, itemName = "Avocados 5ct", quantity = 1.0, unitPrice = 3.99, totalPrice = 3.99),
-                        ReceiptItemEntity(itemId = 3, receiptId = 1, itemName = "Whole Bread", quantity = 2.0, unitPrice = 2.50, totalPrice = 5.00)
+                        ReceiptItemEntity(itemId = 1, receiptId = 1, itemName = "Organic Milk", quantity = 1.0, unitPrice = 449.00, totalPrice = 449.00),
+                        ReceiptItemEntity(itemId = 2, receiptId = 1, itemName = "Avocados 5ct", quantity = 1.0, unitPrice = 399.00, totalPrice = 399.00),
+                        ReceiptItemEntity(itemId = 3, receiptId = 1, itemName = "Whole Bread", quantity = 2.0, unitPrice = 250.00, totalPrice = 500.00)
                     )
                 ),
                 ReceiptWithItems(
@@ -328,14 +319,14 @@ fun ReceiptListScreenPreview() {
                         id = 2,
                         merchantName = "Target Store",
                         date = "2025-02-27",
-                        totalAmount = 21.57,
-                        tax = 1.60,
-                        currency = "$",
+                        totalAmount = 2150.00,
+                        tax = 160.00,
+                        currency = "₹",
                         category = "Shopping"
                     ),
                     items = listOf(
-                        ReceiptItemEntity(itemId = 4, receiptId = 2, itemName = "Coffee Beans", quantity = 1.0, unitPrice = 12.99, totalPrice = 12.99),
-                        ReceiptItemEntity(itemId = 5, receiptId = 2, itemName = "Almond Milk", quantity = 2.0, unitPrice = 3.49, totalPrice = 6.98)
+                        ReceiptItemEntity(itemId = 4, receiptId = 2, itemName = "Coffee Beans", quantity = 1.0, unitPrice = 1299.00, totalPrice = 1299.00),
+                        ReceiptItemEntity(itemId = 5, receiptId = 2, itemName = "Almond Milk", quantity = 2.0, unitPrice = 349.00, totalPrice = 698.00)
                     )
                 )
             ),

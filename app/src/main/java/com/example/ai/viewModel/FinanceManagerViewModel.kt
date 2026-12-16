@@ -9,6 +9,7 @@ import com.example.ai.data.dao.AccountDao
 import com.example.ai.data.dao.TransactionDao
 import com.example.ai.repo.GeminiSmsRepository
 import com.example.ai.utils.SmsReader
+import com.example.ai.utils.SmsSyncPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -74,11 +75,16 @@ class FinanceManagerViewModel @Inject constructor(
     fun syncSmsMessages(context: Context) {
         viewModelScope.launch {
             _isSyncing.value = true
-            _syncMessage.value = "Reading financial SMS inbox..."
+            _syncMessage.value = "Checking for new financial SMS messages..."
 
-            val smsList = SmsReader.readFinancialSms(context, limit = 10)
-            if (smsList.isEmpty()) {
-                _syncMessage.value = "No financial SMS messages found in inbox."
+            val smsSyncPreferences = SmsSyncPreferences(context)
+            val lastSyncedTimestamp = smsSyncPreferences.getLastSyncedTimestamp()
+
+            val allSmsList = SmsReader.readFinancialSms(context, limit = 50)
+            val newSmsList = allSmsList.filter { it.dateSent > lastSyncedTimestamp }
+
+            if (newSmsList.isEmpty()) {
+                _syncMessage.value = "All SMS messages are up-to-date! No new transactions found."
                 _isSyncing.value = false
                 return@launch
             }
@@ -98,9 +104,10 @@ class FinanceManagerViewModel @Inject constructor(
 
             val targetAccountId = defaultAccount?.id ?: 1L
             var parsedCount = 0
+            var maxTimestamp = lastSyncedTimestamp
 
-            smsList.forEach { sms ->
-                _syncMessage.value = "Parsing bank SMS with Gemini LLM..."
+            newSmsList.forEach { sms ->
+                _syncMessage.value = "Parsing new bank SMS..."
                 geminiSmsRepository.parseSmsMessage(sms.body)
                     .onSuccess { result ->
                         val dateFormatted = result.date.ifBlank {
@@ -120,13 +127,20 @@ class FinanceManagerViewModel @Inject constructor(
                         val delta = if (result.transactionType.equals("CREDIT", ignoreCase = true)) result.amount else -result.amount
                         accountDao.updateAccountBalance(targetAccountId, delta)
                         parsedCount++
+                        if (sms.dateSent > maxTimestamp) {
+                            maxTimestamp = sms.dateSent
+                        }
                     }
                     .onFailure {
-                        // Continue to next SMS
+                        // Continue
                     }
             }
 
-            _syncMessage.value = "Synced $parsedCount transactions from SMS with Gemini AI!"
+            if (maxTimestamp > lastSyncedTimestamp) {
+                smsSyncPreferences.setLastSyncedTimestamp(maxTimestamp)
+            }
+
+            _syncMessage.value = "Synced $parsedCount new transactions! Duplicates prevented."
             _isSyncing.value = false
         }
     }

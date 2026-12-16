@@ -3,6 +3,7 @@ package com.example.ai.navigation
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -20,15 +21,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ai.ui.AnalyticsScreen
 import com.example.ai.ui.FinanceDashboardScreen
 import com.example.ai.ui.ReceiptListScreen
 import com.example.ai.ui.ReceiptScannerScreen
+import com.example.ai.viewModel.AnalyticsViewModel
 import com.example.ai.viewModel.FinanceManagerViewModel
 import com.example.ai.viewModel.ReceiptListViewModel
 import com.example.ai.viewModel.ReceiptScannerViewModel
 
 sealed class Screen(val route: String, val title: String) {
     object FinanceDashboard : Screen("finance_dashboard", "Finance")
+    object Analytics : Screen("analytics", "Analytics")
     object ReceiptList : Screen("receipt_list", "Receipts")
     object AddReceipt : Screen("add_receipt", "Scan")
 }
@@ -47,10 +51,24 @@ fun AppNavigation(
                 NavigationBar {
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Finance") },
-                        label = { Text("Accounts & Finance") },
+                        label = { Text("Finance") },
                         selected = currentRoute == Screen.FinanceDashboard.route,
                         onClick = {
                             navController.navigate(Screen.FinanceDashboard.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
+                    NavigationBarItem(
+                        icon = { Icon(Icons.Default.PieChart, contentDescription = "Analytics") },
+                        label = { Text("Analytics") },
+                        selected = currentRoute == Screen.Analytics.route,
+                        onClick = {
+                            navController.navigate(Screen.Analytics.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
@@ -83,7 +101,7 @@ fun AppNavigation(
             startDestination = Screen.FinanceDashboard.route,
             modifier = Modifier.padding(0.dp)
         ) {
-            // Finance Dashboard (Bank Accounts, UPI, Card Debits & Credits)
+            // Screen 1: Finance Dashboard
             composable(Screen.FinanceDashboard.route) {
                 val viewModel: FinanceManagerViewModel = hiltViewModel()
                 FinanceDashboardScreen(
@@ -94,7 +112,13 @@ fun AppNavigation(
                 )
             }
 
-            // Saved Receipts List Screen
+            // Screen 2: Monthly & Category Expense Analytics
+            composable(Screen.Analytics.route) {
+                val viewModel: AnalyticsViewModel = hiltViewModel()
+                AnalyticsScreen(viewModel = viewModel)
+            }
+
+            // Screen 3: Saved Receipts List Screen
             composable(Screen.ReceiptList.route) {
                 val viewModel: ReceiptListViewModel = hiltViewModel()
                 ReceiptListScreen(
@@ -105,7 +129,7 @@ fun AppNavigation(
                 )
             }
 
-            // Add / Scan Receipt Screen with Gemini
+            // Screen 4: Add / Scan Receipt Screen with Gemini
             composable(Screen.AddReceipt.route) {
                 val viewModel: ReceiptScannerViewModel = hiltViewModel()
                 ReceiptScannerScreen(
